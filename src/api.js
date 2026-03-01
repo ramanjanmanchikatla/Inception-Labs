@@ -128,6 +128,10 @@ export async function apiGenerateStoryboard(shotDesign) {
     return request('POST', '/generate/storyboard', { shot_design: shotDesign })
 }
 
+export async function apiGenerateStoryboardImage(prompt) {
+    return request('POST', '/generate/storyboard-image', { prompt })
+}
+
 // ── Screenplay Save ──────────────────────────────────────────
 export async function apiSaveScreenplay(generationId, screenplay) {
     return request('PUT', `/generate/${generationId}/screenplay`, { screenplay })

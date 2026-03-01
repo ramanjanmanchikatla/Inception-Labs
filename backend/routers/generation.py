@@ -173,6 +173,21 @@ async def storyboard(body: StoryboardInput, request: Request):
     return panels
 
 
+class StoryboardImageInput(BaseModel):
+    prompt: str
+
+
+@router.post("/storyboard-image")
+async def storyboard_image(body: StoryboardImageInput, request: Request):
+    """Generate a single storyboard image from a prompt."""
+    _user_id(request)
+    from services.llm_service import generate_storyboard_image
+    image_base64 = await generate_storyboard_image(body.prompt)
+    if not image_base64:
+        raise HTTPException(status_code=503, detail="Image generation failed. Please try again.")
+    return {"image_base64": image_base64}
+
+
 # ── Save screenplay ──────────────────────────────────────────
 class ScreenplayUpdate(BaseModel):
     screenplay: str

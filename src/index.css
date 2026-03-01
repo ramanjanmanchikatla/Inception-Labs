@@ -66,6 +66,14 @@
   background-repeat: no-repeat;
 }
 
+/* ── Projects page bg ──────────────────────────────────────── */
+.projects-bg {
+  background-image: url('/projects-bg.png');
+  background-size: cover;
+  background-position: center 60%;
+  background-repeat: no-repeat;
+}
+
 /* ── Grain (very subtle on light) ─────────────────────────── */
 .film-grain::after {
   content: '';

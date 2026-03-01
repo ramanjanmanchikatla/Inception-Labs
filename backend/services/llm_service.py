@@ -535,22 +535,79 @@ def _build_storyboard_prompt_local(shot: dict, scene_title: str = "") -> str:
     return ", ".join(parts)
 
 
-async def generate_storyboard_prompts(shot_design: list) -> list:
+async def generate_storyboard_image(prompt: str) -> str | None:
+    """
+    Generate a single storyboard image using Gemini's image generation model.
+    Returns a base64-encoded PNG string, or None on failure.
+    """
+    import aiohttp
+    import base64
+
+    if not settings.gemini_api_key:
+        logger.warning("No Gemini API key configured for image generation.")
+        return None
+
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/"
+        "models/gemini-2.5-flash-image-preview-05-20:generateContent"
+        f"?key={settings.gemini_api_key}"
+    )
+    payload = {
+        "contents": [{"parts": [{"text": f"Generate an image: {prompt}"}]}],
+        "generationConfig": {
+            "responseModalities": ["IMAGE", "TEXT"],
+        },
+    }
+
+    timeout = aiohttp.ClientTimeout(total=120)
+    try:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.post(url, json=payload) as resp:
+                if resp.status != 200:
+                    text = await resp.text()
+                    logger.warning("Gemini image gen returned %s: %s", resp.status, text[:300])
+                    return None
+                data = await resp.json()
+                # Extract base64 image from response parts
+                candidates = data.get("candidates", [])
+                if not candidates:
+                    logger.warning("Gemini image gen returned no candidates.")
+                    return None
+                parts = candidates[0].get("content", {}).get("parts", [])
+                for part in parts:
+                    inline = part.get("inlineData")
+                    if inline and inline.get("data"):
+                        return inline["data"]  # base64 string
+                logger.warning("Gemini image gen returned no image data in parts.")
+                return None
+    except Exception as exc:
+        logger.warning("Gemini image generation failed: %s", exc)
+        return None
+
+
+async def generate_storyboard_prompts(shot_design: list, with_images: bool = True) -> list:
     """
     Take a shot_design list (scenes with shots) and return
-    a flat list of { scene_title, shot_number, prompt, shot } objects.
-    Uses Gemini to generate optimized prompts, falls back to local.
+    a flat list of { scene_title, shot_number, prompt, shot, image_base64 } objects.
+    If with_images is True, generates an AI image for each panel.
     """
     panels = []
     for scene in shot_design:
         scene_title = scene.get("scene_title", "")
         for shot in scene.get("shots", []):
             prompt = _build_storyboard_prompt_local(shot, scene_title)
+            image_base64 = None
+            if with_images:
+                try:
+                    image_base64 = await generate_storyboard_image(prompt)
+                except Exception as exc:
+                    logger.warning("Image gen failed for shot %s: %s", shot.get("number"), exc)
             panels.append({
                 "scene_id": scene.get("id", ""),
                 "scene_title": scene_title,
                 "shot_number": shot.get("number", 0),
                 "shot": shot,
                 "prompt": prompt,
+                "image_base64": image_base64,
             })
     return panels
